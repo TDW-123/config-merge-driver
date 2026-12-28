@@ -22,7 +22,7 @@ export const yamlDriver: MergeDriver = {
   merge(base, ours, theirs) {
     const conflicts: string[] = [];
     const merged = mergeObjects(parseSimpleYaml(base), parseSimpleYaml(ours), parseSimpleYaml(theirs), '', conflicts, false) as Record<string, string>;
-    const content = Object.entries(merged).map(([k, v]) => `${k}: ${v}`).join('\n') + '\n';
+    const content = Object.entries(merged).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}: ${v}`).join('\n') + '\n';
     return { content, conflicts, resolved: conflicts.length === 0 };
   },
 };
