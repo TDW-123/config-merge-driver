@@ -33,3 +33,49 @@ test('reports real conflicting key edits and supports CJS', () => {
   assert.equal(res.resolved, false);
   assert.deepEqual(res.conflicts, ['x']);
 });
+
+test('keeps edits to the same key under different YAML parents separate', () => {
+  const base = 'web:\n  config:\n    port: 80\nworker:\n  port: 90\n';
+  const ours = base.replace('80', '81');
+  const theirs = base.replace('90', '91');
+  const result = mergeConfig('app.yml', base, ours, theirs);
+  assert.equal(result.resolved, true);
+  assert.equal(result.content, ours.replace('90', '91'));
+
+  const conflict = mergeConfig('app.yml', base, ours, base.replace('80', '83'));
+  assert.deepEqual(conflict.conflicts, ['web.config.port']);
+  assert.equal(conflict.content, ours);
+});
+
+test('merges a YAML block list alongside other edits but not by index', () => {
+  const base = 'job:\n  tasks:\n    - name: build\n      args:\n        - fast\n  timeout: 1\n';
+  const ours = base.replace('fast', 'slow');
+  const result = mergeConfig('job.yml', base, ours, base.replace('timeout: 1', 'timeout: 2'));
+  assert.equal(result.resolved, true);
+  assert.equal(result.content, ours.replace('timeout: 1', 'timeout: 2'));
+
+  const conflict = mergeConfig('job.yml', base, ours, base.replace('fast', 'full'));
+  assert.equal(conflict.resolved, false);
+  assert.deepEqual(conflict.conflicts, ['job.tasks']);
+  assert.equal(conflict.content, ours);
+});
+
+test('handles YAML sequence roots, indentless lists and mapping deletions', () => {
+  const base = 'tags:\n- a\n- b\nsub:\n  x: 1\n  y: 2\n';
+  const ours = base.replace('  x: 1\n', '');
+  const theirs = base.replace('  y: 2\n', '').replace('- b', '- c');
+  const result = mergeConfig('app.yaml', base, ours, theirs);
+  assert.equal(result.resolved, true);
+  assert.equal(result.content, 'tags:\n  - a\n  - c\nsub: {}\n');
+  const root = mergeConfig('list.yml', '- a\n', '- a\n', '- b\n- c\n');
+  assert.equal(root.content, '- b\n- c\n');
+});
+
+test('does not silently flatten inconsistent indentation or multiline scalars', () => {
+  const ours = 'a: kept\n';
+  for (const other of ['a:\n    b: 2\n  c: 3', 'a: |\n  line one\n  line two']) {
+    const result = mergeConfig('file.yml', ours, ours, other);
+    assert.equal(result.resolved, false);
+    assert.equal(result.content, ours);
+  }
+});

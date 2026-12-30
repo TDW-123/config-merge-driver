@@ -31,6 +31,18 @@ import { mergeConfig } from 'config-merge-driver';
 const result = mergeConfig('locales/en.json', base, ours, theirs);
 ```
 
+## YAML scope
+
+The YAML driver merges keys in nested block mappings. It treats each block
+list as a single value: an edit to a list can merge with an edit to a sibling
+key, but different edits to the same list conflict at its path. Items are not
+matched by position.
+
+Use simple keys and single-line values. Output uses two-space indentation;
+blank lines and full-line comments are not retained. This is not a full YAML
+parser. For example, block scalars and inconsistent mapping indentation leave
+the current side unchanged and report a root conflict.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) to add a merge driver in `src/drivers/`.
@@ -41,7 +53,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) to add a merge driver in `src/drivers/`.
 2. Add `dotenv-driver` for `.env.example` structural merges
 3. Add `ini-driver` for `.editorconfig` and `.ini` files
 4. Add `jsonc-driver` preserving comments in `tsconfig.json`
-5. Add nested YAML indentation support in `yaml-driver`
+5. Add nested YAML indentation support in `yaml-driver` (implemented)
 6. Add `pnpm-lock.yaml` driver
 7. Add `yarn.lock` driver
 8. Add `csv-driver` for tabular translation sheets
